@@ -57,8 +57,9 @@ static const CGFloat kGlyphMaxWidth = 30;
 // bottom, and never less than kRowMinBottom above the screen's on a phone without a home indicator.
 static const CGFloat kRowAboveSafeArea = 20, kRowMinBottom = 34;
 // Lift the progress and playback controls even when the footer is already at its target (the usual case).
-// Moving the controls up also leaves enough room for the volume row between them and the footer.
-static const CGFloat kProgressLift = 12, kControlsLift = 28;
+// A large footer move must not cancel the lift; keep at least these minimum offsets so the volume row has room.
+static const CGFloat kProgressLift = 20, kControlsLift = 44;
+static const CGFloat kProgressMinimumLift = 12, kControlsMinimumLift = 32;
 static const CGFloat kProgressShare = 0.18, kControlsShare = 0.55, kVolumeControlsShare = 0.42;
 // The volume row's sides, the player's own margin.
 static const CGFloat kVolumeMargin = 24;
@@ -705,17 +706,20 @@ void SGRPlayerLowerRow(UIView *row) {
     UIView *progress = controls ? rowAbove(above) : nil;
     Class progressUnit = unitOf(progress).class;
     BOOL duration = SGClassNamed(progressUnit, @"DurationElementUnit") || SGClassNamed(progressUnit, @"DJMDurationElementsUnit");
-    CGAffineTransform progressFollow = CGAffineTransformMakeTranslation(0, duration ? round(-kProgressLift + move * kProgressShare) : 0);
+    CGFloat progressY = MIN(-kProgressMinimumLift, round(-kProgressLift + move * kProgressShare));
+    CGAffineTransform progressFollow = CGAffineTransformMakeTranslation(0, duration ? progressY : 0);
     if (duration && !CGAffineTransformEqualToTransform(progress.transform, progressFollow)) progress.transform = progressFollow;
 
     BOOL volume = SGRPlayerVolumeOn() && controls;
     CGFloat share = volume ? kVolumeControlsShare : kControlsShare;
-    CGAffineTransform follow = CGAffineTransformMakeTranslation(0, controls ? round(-kControlsLift + move * share) : 0);
+    CGFloat controlsY = MIN(-kControlsMinimumLift, round(-kControlsLift + move * share));
+    CGAffineTransform follow = CGAffineTransformMakeTranslation(0, controls ? controlsY : 0);
     if (above && controls && !CGAffineTransformEqualToTransform(above.transform, follow)) above.transform = follow;
     SGRPlayerPaintCover(stack);
     if (volume && !SGRPlayerPlaceVolume(stack, above, row, kVolumeMargin)) {
         share = kControlsShare;
-        follow = CGAffineTransformMakeTranslation(0, round(-kControlsLift + move * share));
+        controlsY = MIN(-kControlsMinimumLift, round(-kControlsLift + move * share));
+        follow = CGAffineTransformMakeTranslation(0, controlsY);
         if (!CGAffineTransformEqualToTransform(above.transform, follow)) above.transform = follow;
     } else if (!volume) {
         SGRPlayerPlaceVolume(stack, nil, row, kVolumeMargin);
