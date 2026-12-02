@@ -61,7 +61,7 @@ static void scaleCover(UIView *tilt, CGFloat scale) {
     if (!cover) return;
     SGRShadowPlate *plate = SGRShadowPlateIn(tilt, &kPlateKey);
     // Lift the large cover slightly, leaving its size and horizontal alignment intact.
-    CGAffineTransform transform = CGAffineTransformMake(scale, 0, 0, scale, 0, -10);
+    CGAffineTransform transform = CGAffineTransformMake(scale, 0, 0, scale, 0, -30);
     cover.transform = transform;
     plate.transform = transform;
 }

@@ -56,8 +56,9 @@ static const CGFloat kGlyphMaxWidth = 30;
 // The Music app keeps that row just over the home indicator: its middle this far above the safe area's
 // bottom, and never less than kRowMinBottom above the screen's on a phone without a home indicator.
 static const CGFloat kRowAboveSafeArea = 20, kRowMinBottom = 34;
-// Share the lower row's move across the progress bar and controls too: the spaces between each part
-// open up instead of leaving all the extra room between the title and the rest of the player.
+// Add a little vertical room even when the footer is already at its target (the usual case), then
+// share any additional footer move across the progress bar and controls.
+static const CGFloat kProgressDrop = 8, kControlsDrop = 20;
 static const CGFloat kProgressShare = 0.18, kControlsShare = 0.55, kVolumeControlsShare = 0.42;
 // The volume row's sides, the player's own margin.
 static const CGFloat kVolumeMargin = 24;
@@ -704,17 +705,17 @@ void SGRPlayerLowerRow(UIView *row) {
     UIView *progress = controls ? rowAbove(above) : nil;
     Class progressUnit = unitOf(progress).class;
     BOOL duration = SGClassNamed(progressUnit, @"DurationElementUnit") || SGClassNamed(progressUnit, @"DJMDurationElementsUnit");
-    CGAffineTransform progressFollow = CGAffineTransformMakeTranslation(0, duration ? round(move * kProgressShare) : 0);
+    CGAffineTransform progressFollow = CGAffineTransformMakeTranslation(0, duration ? round(kProgressDrop + move * kProgressShare) : 0);
     if (duration && !CGAffineTransformEqualToTransform(progress.transform, progressFollow)) progress.transform = progressFollow;
 
     BOOL volume = SGRPlayerVolumeOn() && controls;
     CGFloat share = volume ? kVolumeControlsShare : kControlsShare;
-    CGAffineTransform follow = CGAffineTransformMakeTranslation(0, controls ? round(move * share) : 0);
+    CGAffineTransform follow = CGAffineTransformMakeTranslation(0, controls ? round(kControlsDrop + move * share) : 0);
     if (above && controls && !CGAffineTransformEqualToTransform(above.transform, follow)) above.transform = follow;
     SGRPlayerPaintCover(stack);
     if (volume && !SGRPlayerPlaceVolume(stack, above, row, kVolumeMargin)) {
         share = kControlsShare;
-        follow = CGAffineTransformMakeTranslation(0, round(move * share));
+        follow = CGAffineTransformMakeTranslation(0, round(kControlsDrop + move * share));
         if (!CGAffineTransformEqualToTransform(above.transform, follow)) above.transform = follow;
     } else if (!volume) {
         SGRPlayerPlaceVolume(stack, nil, row, kVolumeMargin);
