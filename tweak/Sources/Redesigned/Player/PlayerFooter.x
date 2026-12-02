@@ -58,7 +58,7 @@ static const CGFloat kGlyphMaxWidth = 30;
 static const CGFloat kRowAboveSafeArea = 20, kRowMinBottom = 34;
 // Share the lower row's move across the progress bar and controls too: the spaces between each part
 // open up instead of leaving all the extra room between the title and the rest of the player.
-static const CGFloat kProgressShare = 0.12, kControlsShare = 0.4, kVolumeControlsShare = 0.28;
+static const CGFloat kProgressShare = 0.18, kControlsShare = 0.55, kVolumeControlsShare = 0.42;
 // The volume row's sides, the player's own margin.
 static const CGFloat kVolumeMargin = 24;
 

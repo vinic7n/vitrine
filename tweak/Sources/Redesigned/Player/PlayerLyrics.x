@@ -71,7 +71,9 @@ static void replace(void);
 
 SGRLyricsHide SGRLyricsHideMode(void) {
     NSInteger stored = SGInt(SGRKeyLyricsAutoHide, -1);
-    return stored >= 0 ? stored : SGEnabled(SGRKeyLyricsAutoHide) ? SGRLyricsHideAll : SGRLyricsHideOff;
+    // The old boolean meant "hide everything". Keep its auto-hide behavior, with the title row
+    // (cover, track, Save and the mirrored menu) left in place like the explicit Keep the title mode.
+    return stored >= 0 ? stored : SGEnabled(SGRKeyLyricsAutoHide) ? SGRLyricsHideControls : SGRLyricsHideOff;
 }
 
 // Alone, the lines leave the header row, the thumbnail and the title row where they are, the way the Music

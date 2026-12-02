@@ -17,8 +17,21 @@
 static char kGlassKey, kDimKey, kCloseKey, kMoreKey, kPressKey;
 static char kInfoMoreKey;
 static const CGFloat kPressScale = 0.92;
+static const CGFloat kMoreSide = 38;
 static __weak UIView *sg_infoHost;
 static __weak UIView *sg_playerMoreSource;
+
+// SGRMirrorButton normally gives itself a glass circle. For the player-row copy, keep Spotify's
+// action and mirrored glyph, but remove that material after its own layout has created it.
+@interface SGRPlayerMoreButton : SGRMirrorButton
+@end
+@implementation SGRPlayerMoreButton
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UIView *glass = self.subviews.firstObject;
+    if (glass && glass != self.subviews.lastObject) [glass removeFromSuperview];
+}
+@end
 
 // Keep Spotify's menu action, but draw its mirror beside the saved button in the information row.
 static void placeMoreBesideSave(void) {
@@ -26,7 +39,7 @@ static void placeMoreBesideSave(void) {
     if (!host || !source || host.bounds.size.width < SGRGlassCircleSize * 2) return;
     SGRMirrorButton *button = objc_getAssociatedObject(host, &kInfoMoreKey);
     if (!button) {
-        button = [[SGRMirrorButton alloc] initWithFrame:CGRectZero];
+        button = [[SGRPlayerMoreButton alloc] initWithFrame:CGRectZero];
         button.fallbackGlyph = [UIImage systemImageNamed:@"ellipsis"];
         button.ownGlyph = YES;
         button.glyphColor = SGRPrimary();
@@ -34,13 +47,15 @@ static void placeMoreBesideSave(void) {
         objc_setAssociatedObject(host, &kInfoMoreKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     [button feedFrom:source];
-    CGFloat side = SGRGlassCircleSize;
+    CGFloat side = kMoreSide;
     CGFloat x = MAX(0, host.bounds.size.width - side * 2 - 16);
     CGRect frame = CGRectMake(x, round((host.bounds.size.height - side) / 2), side, side);
     if (button.superview != host) [host addSubview:button];
     if (!CGRectEqualToRect(button.frame, frame)) button.frame = frame;
     if (host.subviews.lastObject != button) [host bringSubviewToFront:button];
-    SGRPlayerVanish(source);
+    // Spotify can restore alpha on its own render pass. Keep the source action hidden at the setter too;
+    // its mirror remains the only visible menu button, beside Save.
+    SGRSuppress(source);
     SGRPlayerMenuWatch(button);
     SGRPlayerMoreButtonInInfoRow(button);
 }
@@ -137,6 +152,8 @@ static void glassHeader(UIViewController *unit, void (*watchMenu)(UIView *)) {
         if (!close) close = SGRFindByIdentifier(host, @"mobile-nowplaying-close-button", &kCloseKey);
         SGRPlayerVanish(close);
         sg_playerMoreSource = SGRFindByIdentifier(host, @"Context menu", &kMoreKey);
+        // Hide as soon as the header creates the source, even when the information row is not laid out yet.
+        SGRSuppress(sg_playerMoreSource);
         placeMoreBesideSave();
         return;
     }

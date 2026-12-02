@@ -774,8 +774,6 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    SGRPlayerBackgroundKind background = SGRPlayerBackground();
-    if (background < SGRPlayerBackgroundFluid) return;
     sg_videos = [NSHashTable weakObjectsHashTable];
     // Here rather than on the clip's view, which is gone while they hold it off: the track is walked again
     // as either changes. The power state is reported off the main thread, which must not wait for main
@@ -797,5 +795,8 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
         if (file) show(uri, file);
         else clear(YES);
     }];
+    // State observers only receive changes, not the current track on registration. Start a walk now
+    // as well, so Animated works when selected after launch or when the player was already playing.
+    [sg_follower restart];
     %init(SGRVideoSurfaces);
 }
