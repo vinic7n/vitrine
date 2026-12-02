@@ -61,11 +61,13 @@ static BOOL sg_moving;                      // the transition is in flight, so n
 static __weak UIView *sg_host;              // SPTNowPlayingView
 static __weak UIViewController *sg_info, *sg_duration, *sg_floating, *sg_header;
 static __weak UIView *sg_titleElement;      // the arranged element view holding the title and the artist
+static __weak UIView *sg_moreInInfo;        // the mirrored ⋯ beside Save
 static __weak UIViewController *sg_player;  // NowPlayingViewController, whose units the controls are
 static BOOL sg_alone;                       // the lines have the player to themselves
 static BOOL sg_touching;                    // a finger is on the player, which holds the clock (SGRPlayerTouchWatcher)
 static NSTimer *sg_rest;
 static __weak UIGestureRecognizer *sg_wake; // on the player, on while alone: the tap that brings the controls back
+static void replace(void);
 
 SGRLyricsHide SGRLyricsHideMode(void) {
     NSInteger stored = SGInt(SGRKeyLyricsAutoHide, -1);
@@ -269,10 +271,22 @@ static void placeTitleRow(SGRLyricsLayout l) {
     if (!title) return;
     CGAffineTransform slide = CGAffineTransformMakeTranslation(round(shift), 0);
     if (!CGAffineTransformEqualToTransform(title.transform, slide)) title.transform = slide;
-    // Closed it reaches as far as Spotify meant it to; moved, only as far as the controls it moved toward.
+    // Closed it reaches as far as Spotify meant it to, except for the menu beside Save; moved, it also stays clear
+    // of the controls it moved toward.
     CGFloat room = CGFLOAT_MAX;
     if (sg_open) room = trailingEdgeIn(info) - kTitleGap - (CGRectGetMinX(untransformed(title, info)) + shift);
+    UIView *more = sg_moreInInfo;
+    if (more && more.superview == info) {
+        CGRect titleFrame = untransformed(title, info);
+        CGRect moreFrame = SGFrameIn(more, info);
+        room = MIN(room, CGRectGetMinX(moreFrame) - kTitleGap - (CGRectGetMinX(titleFrame) + shift));
+    }
     clipTitle(title, room);
+}
+
+void SGRPlayerMoreButtonInInfoRow(UIView *button) {
+    sg_moreInInfo = button;
+    replace();
 }
 
 #pragma mark - opening and closing
@@ -776,6 +790,7 @@ static void informationUnitLaidOut(UIViewController *unit) {
         static dispatch_once_t once;
         dispatch_once(&once, ^{ SGLog(@"redesign player: the title rides on %@ %@", NSStringFromClass(element.class), NSStringFromCGRect(element.frame)); });
     }
+    SGRPlayerInfoUnitLaidOut(host);
     replace();
 }
 
@@ -838,13 +853,26 @@ static void durationUnitLaidOut(UIViewController *unit) {
 %end
 %end
 
-// The chips over the title (Switch to video and whatever else a track brings) sit in the middle of the
-// room the lines take, so they go while the lines are up. The row keeps its height: the rest of the
-// bottom stack stays where it was, which is the whole point of lifting only the title out of it.
+// Spotify's floating row may contain a Switch to video chip. It is hidden by its localized label, while other
+// chips and the row's height stay untouched.
 %hook _TtC20NowPlaying_ModesImpl20FloatingElementsUnit
 - (void)viewDidLayoutSubviews {
     %orig;
     sg_floating = (UIViewController *)self;
+    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    SGForEachView(host, ^(UIView *view) {
+        NSString *label = view.accessibilityLabel;
+        if ([view isKindOfClass:UILabel.class] && !label.length) label = ((UILabel *)view).text;
+        NSString *normalized = label.lowercaseString;
+        if ([normalized containsString:@"mudar para vídeo"] || [normalized containsString:@"mudar para video"] ||
+            [normalized containsString:@"switch to video"]) {
+            UIView *chip = view;
+            for (UIView *ancestor = view; ancestor && ancestor != host; ancestor = ancestor.superview) {
+                if ([ancestor.superview isKindOfClass:UIStackView.class]) { chip = ancestor; break; }
+            }
+            SGRPlayerVanish(chip);
+        }
+    });
     replace();
 }
 %end

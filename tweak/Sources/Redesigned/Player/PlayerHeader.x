@@ -1,36 +1,54 @@
-// Player redesign: glass circles behind the header's close and more buttons.
+// Player redesign: remove the header's down arrow and put its more action beside Save.
 //
-// Glass is the control layer floating over the field, so it goes behind the round buttons only: the
-// playlist name between them stays a label, and the row of playback controls stays bare glyphs
-// (PlayerControls.x). Each circle is a subview of the button it sits behind (SGRGlassInside), below
-// what the button draws and taking no touches, so the buttons stay Spotify's, with their actions, state
-// and accessibility, and the circle follows the button wherever Spotify's row puts it. Circles placed
-// from the unit's layout pass instead (a backing across the unit's view) were read before the row had
-// laid the buttons out and sat 24pt up and to the side until a tap laid the unit out again
-// (trees/continuous/1.txt, 2026-09-17: shapes at {-10, -22} and {320, -22}; the close button is at {12, 0}
-// in the unit's view, so its circle belonged at {14, 2}).
+// The ellipsis mirrors Spotify's own control, preserving its menu action while its source stays hidden in the
+// header. The playlist name remains centered and the playback controls stay bare glyphs (PlayerControls.x).
 //
-// The add button keeps no circle: its glyph is a circle of its own, green and filled once the track is
-// saved, and on glass it read as a disc on a disc (device test, 2026-09-17).
+// The add button keeps no circle: its glyph is a circle of its own, green and filled once the track is saved.
 //
-// Tree (trees/clean/player/01.txt): HeaderElementsUnit's view is a 402x48 row holding
-// id=now-playing-minimize-button 48x48 (:103) and id=Context menu 48x48 (:122), the playlist name
-// between them. The down arrow and the ⋯ are a pair, as the Music app's are: the same circle, size and glass.
-// 9.1.78 also carries mobile-nowplaying-close-button (strings in the binary), so the down arrow is looked for
-// under either name; which view each circle went into is logged once, so a phone where the arrow has none
-// says why.
-//
-// The circle presses in itself (scale, the Kit's press spring), from the control that takes the touches: the
-// arrow's own, and for the ⋯ the mod's button over it (ContextMenu.x). Spotify draws a button's pressed look
-// under its subviews, where the circle covers it (phone, 2026-10-06: the arrow closed the player but showed
-// no ripple), and the ⋯'s touches no longer reach Spotify's button at all.
+// Tree (trees/clean/player/01.txt): HeaderElementsUnit's view is a 402x48 row holding the minimize control,
+// Context menu, and playlist name. Spotify 9.1.78 may call the minimize control mobile-nowplaying-close-button.
+// The AI DJ keeps its own header treatment; only the ordinary song player changes here.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Kit/SGRActionRow.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Player.h"
 
 static char kGlassKey, kDimKey, kCloseKey, kMoreKey, kPressKey;
+static char kInfoMoreKey;
 static const CGFloat kPressScale = 0.92;
+static __weak UIView *sg_infoHost;
+static __weak UIView *sg_playerMoreSource;
+
+// Keep Spotify's menu action, but draw its mirror beside the saved button in the information row.
+static void placeMoreBesideSave(void) {
+    UIView *host = sg_infoHost, *source = sg_playerMoreSource;
+    if (!host || !source || host.bounds.size.width < SGRGlassCircleSize * 2) return;
+    SGRMirrorButton *button = objc_getAssociatedObject(host, &kInfoMoreKey);
+    if (!button) {
+        button = [[SGRMirrorButton alloc] initWithFrame:CGRectZero];
+        button.fallbackGlyph = [UIImage systemImageNamed:@"ellipsis"];
+        button.ownGlyph = YES;
+        button.glyphColor = SGRPrimary();
+        button.accessibilityLabel = @"More options";
+        objc_setAssociatedObject(host, &kInfoMoreKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [button feedFrom:source];
+    CGFloat side = SGRGlassCircleSize;
+    CGFloat x = MAX(0, host.bounds.size.width - side * 2 - 16);
+    CGRect frame = CGRectMake(x, round((host.bounds.size.height - side) / 2), side, side);
+    if (button.superview != host) [host addSubview:button];
+    if (!CGRectEqualToRect(button.frame, frame)) button.frame = frame;
+    if (host.subviews.lastObject != button) [host bringSubviewToFront:button];
+    SGRPlayerVanish(source);
+    SGRPlayerMenuWatch(button);
+    SGRPlayerMoreButtonInInfoRow(button);
+}
+
+void SGRPlayerInfoUnitLaidOut(UIView *host) {
+    sg_infoHost = host;
+    placeMoreBesideSave();
+}
 
 @interface SGRHeaderPress : NSObject
 @end
@@ -112,6 +130,16 @@ static void glassInside(UIViewController *unit, NSArray<NSArray<NSString *> *> *
 }
 
 static void glassHeader(UIViewController *unit, void (*watchMenu)(UIView *)) {
+    if (watchMenu == SGRPlayerMenuWatch) {
+        UIView *host = unit.viewIfLoaded;
+        if (!host) return;
+        UIView *close = SGRFindByIdentifier(host, @"now-playing-minimize-button", &kCloseKey);
+        if (!close) close = SGRFindByIdentifier(host, @"mobile-nowplaying-close-button", &kCloseKey);
+        SGRPlayerVanish(close);
+        sg_playerMoreSource = SGRFindByIdentifier(host, @"Context menu", &kMoreKey);
+        placeMoreBesideSave();
+        return;
+    }
     static const void *keys[] = {&kCloseKey, &kMoreKey};
     glassInside(unit, @[@[@"now-playing-minimize-button", @"mobile-nowplaying-close-button"], @[@"Context menu"]], keys, watchMenu);
 }

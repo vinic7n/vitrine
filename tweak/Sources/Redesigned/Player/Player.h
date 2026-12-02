@@ -7,7 +7,7 @@
 //
 //     PlayerField.x      the switch's flags and rows, the field in the background plane, the cover it reads
 //     PlayerArtwork.x    the cover's corners, shadow and paused shrink; the lyric preview as Spotify's setting has it
-//     PlayerHeader.x     glass behind the close and more buttons
+//     PlayerHeader.x     the more button beside Save, with the minimize arrow removed
 //     PlayerControls.x   previous, play and next as bare glyphs, shuffle and repeat hidden on request, monospaced times
 //     PlayerFooter.x     share gone, lyrics, Connect and queue as one row of three glyphs
 //     DJPlayer.x         the AI DJ's player (its own units): skip glyphs, a four glyph footer row, over the shared
@@ -58,6 +58,10 @@ SGRArtworkField *SGRPlayerField(void);
 // Holds the field still, or lets it move, for what is over it now: a paused song, an Animated artwork clip, the
 // Visualizer (PlayerField.x).
 void SGRPlayerHoldField(void);
+// The mirrored more button in the information row, so the title can leave room for it (PlayerLyrics.x).
+void SGRPlayerMoreButtonInInfoRow(UIView *button);
+// The information unit was laid out (PlayerLyrics.x): the header's more button can move beside Save.
+void SGRPlayerInfoUnitLaidOut(UIView *host);
 
 #pragma mark - the cover (PlayerArtwork.x)
 

@@ -56,13 +56,11 @@ static const CGFloat kGlyphMaxWidth = 30;
 // The Music app keeps that row just over the home indicator: its middle this far above the safe area's
 // bottom, and never less than kRowMinBottom above the screen's on a phone without a home indicator.
 static const CGFloat kRowAboveSafeArea = 20, kRowMinBottom = 34;
-// The controls follow a share of the row's move when nothing stands between them, so the gaps above
-// and below them even out instead of all the room opening under them.
-static const CGFloat kControlsShare = 0.3;
+// Share the lower row's move across the progress bar and controls too: the spaces between each part
+// open up instead of leaving all the extra room between the title and the rest of the player.
+static const CGFloat kProgressShare = 0.12, kControlsShare = 0.4, kVolumeControlsShare = 0.28;
 // The volume row's sides, the player's own margin.
 static const CGFloat kVolumeMargin = 24;
-// And the controls go up this much over it, so the gaps above and below the volume row match.
-static const CGFloat kVolumeLift = 10;
 
 // "airplayaudio" is the name iOS 16 knows; iOS 18 calls it airplay.audio and keeps this one as its alias. iOS 27.2's own
 // MediaControls still asks for airplayaudio (MRUAssetsProvider airplay, and the route button's speaker case), so it stays.
@@ -701,12 +699,17 @@ void SGRPlayerLowerRow(UIView *row) {
     // The ordinary player's controls unit, or the AI DJ's head unit (DJPlayer.x), which holds the same buttons.
     Class unit = unitOf(above).class;
     BOOL controls = SGClassNamed(unit, @"PlaybackControlsElementsUnit") || SGClassNamed(unit, @"DJMHeadUnitViewController");
-    // With the volume row, the controls stay where Spotify put them and the row takes the room the footer leaves.
-    // The volume row is placed against the controls where they would stand for it; one that does not show leaves them
-    // following the footer as they do without it.
+    // The progress unit is immediately above the controls in Spotify's bottom stack. Move it by a smaller share,
+    // so both gaps below the title and above the controls grow. The same path covers the AI DJ's duration unit.
+    UIView *progress = controls ? rowAbove(above) : nil;
+    Class progressUnit = unitOf(progress).class;
+    BOOL duration = SGClassNamed(progressUnit, @"DurationElementUnit") || SGClassNamed(progressUnit, @"DJMDurationElementsUnit");
+    CGAffineTransform progressFollow = CGAffineTransformMakeTranslation(0, duration ? round(move * kProgressShare) : 0);
+    if (duration && !CGAffineTransformEqualToTransform(progress.transform, progressFollow)) progress.transform = progressFollow;
+
     BOOL volume = SGRPlayerVolumeOn() && controls;
-    CGFloat share = volume ? 0 : kControlsShare, lift = volume ? kVolumeLift : 0;
-    CGAffineTransform follow = CGAffineTransformMakeTranslation(0, controls ? round(move * share) - lift : 0);
+    CGFloat share = volume ? kVolumeControlsShare : kControlsShare;
+    CGAffineTransform follow = CGAffineTransformMakeTranslation(0, controls ? round(move * share) : 0);
     if (above && controls && !CGAffineTransformEqualToTransform(above.transform, follow)) above.transform = follow;
     SGRPlayerPaintCover(stack);
     if (volume && !SGRPlayerPlaceVolume(stack, above, row, kVolumeMargin)) {

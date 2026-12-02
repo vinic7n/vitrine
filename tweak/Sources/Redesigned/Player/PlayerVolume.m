@@ -6,7 +6,8 @@
 //
 // It sits in Spotify's bottom stack, outside its arranged views, between the controls and the footer row, so the
 // lyrics fade it with the rest of the stack (PlayerLyrics.x) and its touches stay inside the stack. The footer's
-// lowerRow (PlayerFooter.x) places it after the moves, and keeps the controls where Spotify put them to make the room.
+// lowerRow (PlayerFooter.x) places it after the progress bar and controls have followed the footer by their own shares,
+// keeping the slider centered in the room that remains between the play button and the footer.
 // The stack's own layout runs that pass again (SGRObserveLayout): the stack moves its arranged views around with no pass
 // of the footer (the lyrics, a track whose title wraps, a row that comes or goes), and the row stayed where the stack
 // once had them, over the controls (continuous/1.txt: the row at 188 of a stack whose controls end at 212).
